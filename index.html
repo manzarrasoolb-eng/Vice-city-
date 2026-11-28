@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA VICE CITY</title>
+<style>
+body{margin:0;background:#000;color:#fff;font-family:Arial;text-align:center;overflow:hidden}
+.screen{width:100%;height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(#ff00aa,#00ffff)}
+.screen h1{font-size:65px;margin:0;color:#fff;text-shadow:4px 4px 0 #ff00aa, 8px 8px 0 #000;letter-spacing:2px}
+.screen h2{font-size:25px;color:yellow;margin:0;text-shadow:2px 2px 0 #000}
+.btn{padding:14px 45px;font-size:20px;border:none;border-radius:30px;font-weight:bold;margin:8px;cursor:pointer}
+#startBtn{background:yellow;color:#000}
+#settingBtn{background:#fff}
+#loadBar{width:280px;height:22px;background:#333;border-radius:20px;overflow:hidden;display:none;margin-top:10px}
+#loadFill{width:0%;height:100%;background:yellow}
+canvas{display:none;background:#00bfff}
+#hud{display:none;justify-content:space-between;padding:8px;background:#111;font-weight:bold;font-size:14px}
+.controls{display:none;gap:6px;justify-content:center;margin-top:5px;flex-wrap:wrap}
+.controls button{width:58px;height:58px;font-size:22px;border-radius:50%;border:none;background:#fff}
+#fireBtn{background:red;color:#fff}
+#carBtn{background:yellow}
+#bikeBtn{background:orange}
+#heliBtn{background:#00ff00}
+#missionBox{background:#ff00aa;padding:8px;font-weight:bold;display:none}
+</style>
+</head>
+<body>
+
+<!-- MENU -->
+<div id="menu" class="screen">
+<h1>VICE CITY</h1>
+<h2>🌴 GTA - TOMMY RETURNS 🌴</h2>
+<p style="font-weight:bold">Beach | Car | Bike | Helicopter | Police</p>
+<button class="btn" id="startBtn" onclick="startLoading()">▶ START GAME</button>
+<button class="btn" id="settingBtn" onclick="alert('SETTING: Sound ON, City: Vice City, Player: Tommy')">⚙️ SETTING</button>
+<div id="loadBar"><div id="loadFill"></div></div>
+<p id="loadText"></p>
+<p>Tommy Vercetti is back...</p>
+</div>
+
+<!-- GAME -->
+<div id="gameDiv" style="display:none">
+<div id="hud">
+<span>💰 $<b id="money">0</b></span>
+<span>🔫 <b id="weaponName">Pistol</b></span>
+<span>⭐ <b id="wanted">0</b></span>
+<span>❤️ <b id="health">100</b></span>
+</div>
+<div id="missionBox">🎯 MISSION: 5 Coins Jama Karo - $500 Milenge!</div>
+<canvas id="game" width="360" height="480"></canvas>
+<div class="controls" id="controls">
+<button onclick="keys['w']=true;setTimeout(()=>keys['w']=false,200)">⬆️</button>
+<button onclick="keys['a']=true;setTimeout(()=>keys['a']=false,200)">⬅️</button>
+<button onclick="keys['s']=true;setTimeout(()=>keys['s']=false,200)">⬇️</button>
+<button onclick="keys['d']=true;setTimeout(()=>keys['d']=false,200)">➡️</button>
+<button id="carBtn" onclick="enterVehicle('car')">🚗</button>
+<button id="bikeBtn" onclick="enterVehicle('bike')">🏍️</button>
+<button id="heliBtn" onclick="flyHeli()">🚁</button>
+<button id="fireBtn" onclick="shoot()">🔫</button>
+<button onclick="changeWeapon()">🔄</button>
+</div>
+<p style="font-size:12px">WASD = Chalo | Car/Bike Ke Paas Jao + Button Dabao | E = Car | R = Bike</p>
+</div>
+
+<script>
+let keys={};
+document.addEventListener("keydown",e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key.toLowerCase()=="e") enterVehicle('car');
+  if(e.key.toLowerCase()=="r") enterVehicle('bike');
+  if(e.key.toLowerCase()=="f") shoot();
+});
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+function startLoading(){
+  document.getElementById("loadBar").style.display="block";
+  document.getElementById("loadText").innerText="Loading Vice City...";
+  let w=0;
+  let iv=setInterval(()=>{
+    w+=4; document.getElementById("loadFill").style.width=w+"%";
+    if(w>=100){ clearInterval(iv); openGame(); }
+  },80);
+}
+
+let player={x:1000,y:1000,angle:0,speed:0,inVehicle:false,vehicleType:'',vehicleIndex:-1,flying:false};
+let money=0,wanted=0,health=100,weaponIdx=0;
+let weapons=["Pistol","AK-47","Shotgun","Sniper"];
+let cars=[],bikes=[],coins=[],bullets=[],palms=[];
+for(let i=0;i<6;i++) cars.push({x:400+Math.random()*2500,y:500+Math.random()*2500,angle:0,color:["red","white","yellow","pink","blue","black"][i],taken:false});
+for(let i=0;i<4;i++) bikes.push({x:600+Math.random()*2500,y:600+Math.random()*2500,angle:0,taken:false});
+for(let i=0;i<15;i++) coins.push({x:Math.random()*3000,y:Math.random()*3000});
+for(let i=0;i<30;i++) palms.push({x:Math.random()*3000,y:Math.random()*3000});
+
+function changeWeapon(){ weaponIdx=(weaponIdx+1)%4; document.getElementById("weaponName").innerText=weapons[weaponIdx]; alert("Naya Weapon: "+weapons[weaponIdx]); }
+function shoot(){
+  if(player.inVehicle) return;
+  bullets.push({x:player.x,y:player.y,angle:player.angle,life:30});
+}
+function flyHeli(){
+  if(player.flying){ player.flying=false; alert("Helicopter Se Utar Gaye!"); return; }
+  player.flying=true; alert("🚁 Helicopter Urr Raha Hai! Ab Tum Hawa Me Ho! Dobara Dabao To Utro Ge");
+}
+function enterVehicle(type){
+  if(player.inVehicle){
+    player.inVehicle=false;
+    if(player.vehicleType=='car') cars[player.vehicleIndex].taken=false;
+    if(player.vehicleType=='bike') bikes[player.vehicleIndex].taken=false;
+    player.vehicleType=''; player.vehicleIndex=-1; return;
+  }
+  let list = type=='car' ? cars : bikes;
+  let best=-1,bestD=80;
+  list.forEach((v,i)=>{
+    let d=Math.hypot(player.x-v.x,player.y-v.y);
+    if(d<bestD){ bestD=d; best=i; }
+  });
+  if(best!=-1){
+    player.inVehicle=true; player.vehicleType=type; player.vehicleIndex=best;
+    list[best].taken=true;
+    alert(type=='car' ? "🚗 Car Chura Li! Tommy Style!" : "🏍️ Bike Chura Li! Vice City Rider!");
+    wanted++; if(wanted>5) wanted=5;
+  } else alert("Gari Ke Bilkul Paas Jao Phir Button Dabao!");
+}
+
+function openGame(){
+  document.getElementById("menu").style.display="none";
+  document.getElementById("gameDiv").style.display="block";
+  document.getElementById("game").style.display="block";
+  document.getElementById("hud").style.display="flex";
+  document.getElementById("controls").style.display="flex";
+  document.getElementById("missionBox").style.display="block";
+  update();
+}
+let c=document.getElementById("game");
+let ctx=c.getContext("2d");
+
+function drawCar(x,y,angle,color){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
+  ctx.fillStyle=color; ctx.fillRect(-14,-25,28,50);
+  ctx.fillStyle="#111"; ctx.fillRect(-16,-15,6,10); ctx.fillRect(10,-15,6,10); ctx.fillRect(-16,8,6,10); ctx.fillRect(10,8,6,10);
+  ctx.fillStyle="lightblue"; ctx.fillRect(-10,-8,20,14);
+  ctx.restore();
+}
+function drawBike(x,y,angle){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
+  ctx.fillStyle="black"; ctx.fillRect(-4,-20,8,40);
+  ctx.fillStyle="red"; ctx.beginPath(); ctx.arc(0,-18,7,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(0,18,7,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+function drawTommy(x,y,angle){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle+Math.PI/2);
+  ctx.fillStyle="#ffcc99"; ctx.beginPath(); ctx.arc(0,-10,10,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#ff00aa"; ctx.fillRect(-9,-5,18,26); // Pink Shirt - Tommy Style
+  ctx.fillStyle="white"; ctx.fillRect(-6,20,5,12); ctx.fillRect(1,20,5,12);
+  ctx.fillStyle="black"; ctx.fillRect(6,-14,13,4);
+  ctx.restore();
+}
+function drawPalm(x,y){
+  ctx.fillStyle="brown"; ctx.fillRect(x-3,y-3,6,15);
+  ctx.fillStyle="green"; ctx.beginPath(); ctx.arc(x,y-8,12,0,Math.PI*2); ctx.fill();
+}
+
+function update(){
+  let spd = player.inVehicle ? (player.vehicleType=='bike' ? 0.45 : 0.35) : 0.12;
+  if(player.flying) spd=0.6;
+  if(keys["w"]||keys["arrowup"]) player.speed+=spd;
+  if(keys["s"]||keys["arrowdown"]) player.speed-=spd;
+  if(keys["a"]||keys["arrowleft"]) player.angle-=0.06;
+  if(keys["d"]||keys["arrowright"]) player.angle+=0.06;
+  player.speed*=0.95;
+  if(player.speed>7) player.speed=7;
+  if(player.speed<-3) player.speed=-3;
+  if(player.inVehicle){
+    let v = player.vehicleType=='car' ? cars[player.vehicleIndex] : bikes[player.vehicleIndex];
+    v.x+=Math.cos(player.angle)*player.speed;
+    v.y+=Math.sin(player.angle)*player.speed;
+    v.angle=player.angle; player.x=v.x; player.y=v.y;
+  } else {
+    player.x+=Math.cos(player.angle)*player.speed*3;
+    player.y+=Math.sin(player.angle)*player.speed*3;
+  }
+  let ox=180-player.x, oy=240-player.y;
+  ctx.clearRect(0,0,360,480);
+  // Beach - Neela Samandar Upar
+  ctx.fillStyle="#00bfff"; ctx.fillRect(0,0,360,480);
+  ctx.fillStyle="#ffe68a"; ctx.fillRect(-2000+ox,0+oy,6000,120); // Beach Ret
+  ctx.fillStyle="#333";
+  for(let i=0;i<20;i++){ ctx.fillRect(i*200+ox,200+oy,80,3000); ctx.fillRect(-2000+ox,200+i*200+oy,6000,80); }
+  // Buildings Neon
+  for(let i=0;i<15;i++){
+    let bx=i*250+ox, by=300+(i%4)*300+oy;
+    ctx.fillStyle=["#ff00aa","#00ffff","#ffff00","#ff6600"][i%4];
+    ctx.fillRect(bx,by,120,100);
+    ctx.fillStyle="#fff"; ctx.fillRect(bx+10,by+10,20,20);
+  }
+  palms.forEach(p=>drawPalm(p.x+ox,p.y+oy));
+  coins.forEach((co,idx)=>{
+    ctx.fillStyle="gold"; ctx.beginPath(); ctx.arc(co.x+ox,co.y+oy,10,0,Math.PI*2); ctx.fill();
+    if(Math.abs(player.x-co.x)<25 && Math.abs(player.y-co.y)<25){
+      money+=100; coins.splice(idx,1); coins.push({x:Math.random()*3000,y:Math.random()*3000});
+      if(money>=500){ alert("MISSION COMPLETE! Tommy Bhai, $500 Mil Gaye!"); money+=500; }
+    }
+  });
+  cars.forEach((car,i)=>{ if(i!==player.vehicleIndex || !player.inVehicle) drawCar(car.x+ox,car.y+oy,car.angle,car.color); });
+  bikes.forEach((b,i)=>{ if(i!==player.vehicleIndex || !player.inVehicle || player.vehicleType!='bike') drawBike(b.x+ox,b.y+oy,b.angle); });
+  bullets.forEach((b,idx)=>{ b.x+=Math.cos(b.angle)*10; b.y+=Math.sin(b.angle)*10; b.life--; ctx.fillStyle="yellow"; ctx.beginPath(); ctx.arc(b.x+ox,b.y+oy,4,0,Math.PI*2); ctx.fill(); if(b.life<0) bullets.splice(idx,1); });
+  if(player.flying){
+    ctx.fillStyle="gray"; ctx.font="bold 20px Arial"; ctx.fillText("🚁 HELICOPTER ME HO!", 100, 100);
+    drawTommy(180,240,player.angle);
+  } else if(player.inVehicle && player.vehicleType=='car'){ drawCar(180,240,player.angle,cars[player.vehicleIndex].color); }
+  else if(player.inVehicle && player.vehicleType=='bike'){ drawBike(180,240,player.angle); drawTommy(180,240,player.angle); }
+  else { drawTommy(180,240,player.angle); }
+  document.getElementById("money").innerText=money;
+  document.getElementById("wanted").innerText="⭐".repeat(wanted);
+  document.getElementById("health").innerText=health;
+  requestAnimationFrame(update);
+}
+</script>
+</body>
+</html>
